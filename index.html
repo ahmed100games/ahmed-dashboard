@@ -149,6 +149,11 @@ h2.sec::before{content:"";width:8px;height:8px;border-radius:50%;background:var(
 .big{font-family:'Noto Kufi Arabic',sans-serif;font-size:18px;font-weight:800;overflow-wrap:anywhere}
 .sub{font-family:Cairo,sans-serif;font-size:11px;font-weight:600;color:var(--sky-deep)}
 .card>.lbl{margin-bottom:4px}
+.card.danger{border:1px solid #f0d7d2;background:#fffaf8;margin-top:14px}
+.card.danger .btn.danger{border-color:#e0b8b0;color:var(--red)}
+.btn.danger[disabled]{opacity:.5}
+.btn.danger.solid{background:var(--red);border-color:var(--red);color:#fff}
+.backupline{margin-top:12px;padding-top:10px;border-top:1px dashed #e8cfc9;font-size:12.5px;color:var(--navy-soft)}
 </style>
 </head>
 <body>
@@ -244,6 +249,55 @@ function seed() {
   st.water[D(1)] = 12; st.water[D(2)] = 8; st.water[k] = 5;
   st.notes[D(2)] = 'يوم كويس — خلصت العرض قبل الميعاد.';
   return st;
+}
+
+/* ================= reset / backup ================= */
+function blank() {
+  return {
+    v: 1, dayStart: 420, waterGoal: 12,
+    tasks: {}, routine: { items: [], done: {} }, water: {},
+    timer: { date: key(new Date()), ms: 0, running: false, startedAt: null },
+    goals: [], weights: [], sleep: [], vents: {}, workout: { plan: {}, done: {} },
+    courses: [], clients: [], money: [], notes: {}, log: {}
+  };
+}
+function backupOf() {
+  const copy = JSON.parse(JSON.stringify(S));
+  delete copy.backup;
+  return { at: new Date().toISOString(), v: 1, state: copy };
+}
+function replaceState(next) {
+  const keep = S.backup || null;
+  Object.keys(S).forEach(kk => { delete S[kk]; });
+  Object.assign(S, next);
+  if (keep) S.backup = keep;
+}
+function resetAll() {
+  const b = backupOf();
+  replaceState(blank());
+  S.backup = b;
+  save(); render(); closeSheet();
+  toast('اتصفّر — النسخة الاحتياطية محفوظة');
+}
+function restoreBackup() {
+  const b = S.backup;
+  if (!b || !b.state) { toast('مفيش نسخة احتياطية'); return; }
+  replaceState(JSON.parse(JSON.stringify(b.state)));
+  S.backup = b;
+  save(); render(); closeSheet();
+  toast('رجعت النسخة الاحتياطية');
+}
+function backupText() { return JSON.stringify(S.backup || {}, null, 2); }
+function downloadBackup() {
+  try {
+    const blob = new Blob([backupText()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'ahmed-dashboard-backup-' + today() + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    return true;
+  } catch (e) { return false; }
 }
 
 /* score: one scale, 0..100 */
@@ -648,7 +702,37 @@ function viewLog() {
         <span class="hint" style="flex:1;min-width:100px">${esc(n.slice(0, 40))}</span>
         <button class="btn sm ghost" data-act="open-day" data-d="${r.k}">افتح</button></div>`; }).join('')}</div>`
       : `<div class="list">${rows.map(r => `<div class="row"><span class="ttl" style="flex:0 0 140px">${r.label}</span><span class="pill ${r.avg != null && r.avg >= 60 ? 'ok' : ''}">${r.avg == null ? 'لسه' : f(r.avg) + '٪'}</span><span class="hint">${f(r.cnt)} يوم فيه تسجيل</span></div>`).join('')}</div>`}
+  </div>
+  ${dangerCard()}`;
+}
+
+function dangerCard() {
+  const b = S.backup;
+  const at = b && b.at ? new Date(b.at) : null;
+  return `<div class="card danger">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14px">تصفير كل البيانات</b><span class="pill red">مش بيرجع لوحده</span></div>
+    <div class="hint" style="margin:6px 0 10px">بيفضّي اللوحة كلها عشان تبدأ من الأول. قبلها بيتحفظ ملف نسخة احتياطية فيه كل حاجة، فتقدر ترجّعها.</div>
+    <button class="btn danger" data-act="reset-open">تصفير كل البيانات…</button>
+    ${at ? `<div class="backupline">آخر نسخة احتياطية: ${longDate(at)} · ${clock12(at.getHours() * 60 + at.getMinutes())}
+      <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn sm pri" data-act="reset-restore">رجّعها</button>
+        <button class="btn sm ghost" data-act="reset-download">نزّل الملف</button>
+        <button class="btn sm ghost" data-act="reset-drop">شيلها</button>
+      </span></div>` : ''}
   </div>`;
+}
+
+function resetSheet() {
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-family:'Noto Kufi Arabic',sans-serif">تصفير كل حاجة؟</b><button class="iconbtn" data-act="close-sheet">✕</button></div>
+    <div class="hint" style="margin:8px 0 10px">هيتشال: التاسكات، الروتين، الأهداف ونسبها، الماية والوزن والنوم والتمرين، الكورسات، العملاء ومدفوعاتهم، حركة الفلوس، الملاحظات، والسجل.</div>
+    <div style="background:#fdf6f4;border:1px solid #f0d7d2;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:12.5px;color:#7a3b33">قبل التصفير بيتحفظ ملف نسخة احتياطية فيه كل حاجة، وتقدر ترجّعه من صفحة السجل.</div>
+    <button class="btn danger" id="resetNow" data-act="reset-now" disabled>استنى ٣ ثواني…</button>
+    <button class="btn ghost" data-act="close-sheet" style="margin-top:8px">إلغاء</button>`);
+  setTimeout(() => {
+    const b = document.getElementById('resetNow');
+    if (!b || !document.body.contains(b)) return;
+    b.disabled = false; b.textContent = 'أيوة، صفّر كل حاجة';
+  }, 3000);
 }
 
 /* ================= day panel ================= */
@@ -695,6 +779,11 @@ document.addEventListener('click', e => {
   if (act === 'go') { dayView = null; go(el.dataset.sec); return; }
   if (act === 'sheet-bg') { if (e.target === el) closeSheet(); return; }
   if (act === 'close-sheet') { closeSheet(); return; }
+  if (act === 'reset-open') { resetSheet(); return; }
+  if (act === 'reset-now') { if (el.disabled) return; resetAll(); return; }
+  if (act === 'reset-restore') { restoreBackup(); return; }
+  if (act === 'reset-download') { toast(downloadBackup() ? 'نزلت النسخة الاحتياطية' : 'التنزيل مقفول هنا — النسخة محفوظة جوه الصفحة'); return; }
+  if (act === 'reset-drop') { S.backup = null; save(); render(); toast('اتشالت النسخة الاحتياطية'); return; }
   if (act === 'open-search' || act === 'search-open') { openSearch(); return; }
   if (act === 'open-day') { dayView = el.dataset.d; if (cur !== 'month') go('month'); render(); const p = document.getElementById('dayPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); closeSheet(); return; }
   if (act === 'close-day') { dayView = null; render(); return; }
