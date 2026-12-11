@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#FBF7EF">
+<meta name="theme-color" content="#14304A">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
 <meta name="application-name" content="سيستم أحمد ٢٠٢٧">
 <meta name="apple-mobile-web-app-title" content="سيستم أحمد">
 <title>سيستم أحمد ٢٠٢٧</title>
@@ -909,6 +912,9 @@ function startOver() {
   setInterval(() => { const t = document.getElementById('tmr'); if (t) t.textContent = timerText(); }, 1000);
 })();
 
+</script>
+<script>
+if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () { }); }); }
 </script>
 </body>
 </html>
