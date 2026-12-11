@@ -1,0 +1,18 @@
+{
+  "name": "سيستم أحمد ٢٠٢٧",
+  "short_name": "سيستم أحمد",
+  "description": "التاسكات والأهداف والصحة والشغل والفلوس في صفحة واحدة، وكل تعديل بيتحفظ على جهازك.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "id": "/ahmed-dashboard/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FBF7EF",
+  "theme_color": "#14304A",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./icon.svg", "sizes": "192x192 512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
