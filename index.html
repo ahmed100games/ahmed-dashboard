@@ -154,6 +154,8 @@ h2.sec::before{content:"";width:8px;height:8px;border-radius:50%;background:var(
 .btn.danger[disabled]{opacity:.5}
 .btn.danger.solid{background:var(--red);border-color:var(--red);color:#fff}
 .backupline{margin-top:12px;padding-top:10px;border-top:1px dashed #e8cfc9;font-size:12.5px;color:var(--navy-soft)}
+.iconbtn[disabled]{opacity:.3}
+@media(max-width:600px){.form>input#taskInput{flex:1 1 100%}}
 </style>
 </head>
 <body>
@@ -388,13 +390,14 @@ function viewHome() {
   const wkAvg = wk.length ? Math.round(wk.reduce((a, b) => a + b, 0) / wk.length) : null;
   let streak = 0; for (let i = 0; i < 60; i++) { const s = scoreFor(key(addDays(now, -i))); if (s != null && s > 0) streak++; else if (i > 0) break; }
   const tasks = tasksOf(k);
-  const pinned = Object.keys(S.tasks).flatMap(d => S.tasks[d].filter(t => t.pin).map(t => ({ ...t, d })));
+  const pinned = pinList();
   const routineDone = S.routine.items.filter(i => (S.routine.done[k] || {})[i.id]).length;
   const mp = now.getFullYear() + '-' + pad(now.getMonth() + 1);
   const monthGoals = S.goals.filter(g => g.level === 'm' && g.period === mp);
   const monthAvg = monthGoals.length ? Math.round(monthGoals.reduce((a, b) => a + b.pct, 0) / monthGoals.length) : null;
   const water = S.water[k] || 0;
-  const blocks = S.routine.items.map(i => `<div class="blk" style="right:${(i.time / 1440 * 100).toFixed(2)}%;width:${Math.max(6, 90 / 1440 * 100)}%">${esc(i.title)}</div>`).join('');
+  const timed = S.routine.items.filter(i => i.time != null);
+  const blocks = timed.map(i => `<div class="blk" style="right:${(i.time / 1440 * 100).toFixed(2)}%;width:${Math.max(6, 90 / 1440 * 100)}%">${esc(i.title)}</div>`).join('');
   const nowPct = (mins / 1440 * 100).toFixed(2);
   return `
   <div class="actions">
@@ -414,7 +417,7 @@ function viewHome() {
 
       <div class="card">
         <h3 style="font-family:'Noto Kufi Arabic',sans-serif;font-size:14px;margin-bottom:8px">رسمة اليوم</h3>
-        <div class="hint" style="margin-bottom:6px">من ${tlLabel(0)} لـ ${tlLabel(1440)} · ${f(S.routine.items.length)} بلوك روتين</div>
+        <div class="hint" style="margin-bottom:6px">من ${tlLabel(0)} لـ ${tlLabel(1440)} · ${f(timed.length)} بلوك بوقت${timed.length < S.routine.items.length ? ' · ' + f(S.routine.items.length - timed.length) + ' من غير وقت' : ''}</div>
         <div class="tl">${blocks}<div class="now" style="right:${nowPct}%"></div>
           ${[0, 360, 720, 1080].map(m => `<div class="gl" style="right:${(m / 1440 * 100).toFixed(2)}%"></div>`).join('')}
         </div>
@@ -443,10 +446,10 @@ function viewHome() {
 
       <div class="card">
         <h3 style="font-family:'Noto Kufi Arabic',sans-serif;font-size:14px;margin-bottom:10px">روتين النهارده</h3>
-        <form class="form" data-act="add-routine"><input name="title" placeholder="اسم البلوك — مثلاً: جيم أو قراية" autocomplete="off"><input type="time" name="time" value="07:00" style="flex:0 1 112px" aria-label="وقت البلوك"><button class="btn sm pri" type="submit">أضف</button></form>
-        <div class="list" style="margin-top:10px">${S.routine.items.length ? S.routine.items.slice().sort((a, b) => a.time - b.time).map(i => { const on = (S.routine.done[k] || {})[i.id]; return `
+        <form class="form" data-act="add-routine"><input name="title" placeholder="اسم البلوك — مثلاً: جيم أو قراية" autocomplete="off"><input type="time" name="time" style="flex:0 1 112px" aria-label="وقت البلوك"><button class="btn sm pri" type="submit">أضف</button></form>
+        <div class="list" style="margin-top:10px">${S.routine.items.length ? S.routine.items.slice().sort((a, b) => (a.time == null ? 1441 : a.time) - (b.time == null ? 1441 : b.time)).map(i => { const on = (S.routine.done[k] || {})[i.id]; return `
           <div class="row ${on ? 'done' : ''}"><button class="chk ${on ? 'on' : ''}" data-act="toggle-routine" data-id="${i.id}">${on ? '✓' : ''}</button>
-          <span class="ttl">${esc(i.title)}</span><span class="pill">${clock12(i.time)}</span>
+          <span class="ttl">${esc(i.title)}</span><span class="pill">${i.time == null ? 'حدد الوقت' : clock12(i.time)}</span>
           <button class="iconbtn" data-act="edit-routine" data-id="${i.id}" title="عدّل البلوك" aria-label="عدّل البلوك">✎</button>
           <button class="iconbtn" data-act="del-routine" data-id="${i.id}" title="امسح البلوك" aria-label="امسح البلوك">✕</button></div>`; }).join('') : `<div class="empty">مفيش بلوكات في الروتين — ضيف أول بلوك من فوق.</div>`}</div>
       </div>
@@ -470,7 +473,15 @@ function viewHome() {
       </div>
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">مثبت</b><span class="hint">${f(pinned.length)}</span></div>
-        <div class="list" style="margin-top:8px">${pinned.length ? pinned.slice(0, 5).map(t => `<div class="row"><span class="ttl">${esc(t.title)}</span><span class="pill">${shortDate(parse(t.d))}</span></div>`).join('') : `<div class="empty">مفيش حاجة مثبتة — دوس ☆ على أي تاسك.</div>`}</div>
+        <form class="form" style="margin-top:10px" data-act="add-pin"><input name="title" placeholder="اكتب حاجة تفضل قدامك" autocomplete="off"><button class="btn sm pri" type="submit">أضف</button></form>
+        <div class="list" style="margin-top:10px">${pinned.length ? pinned.map((t, i) => `
+          <div class="row">
+            <span class="ttl">${esc(t.title)}<span class="goalline">${shortDate(parse(t.d))}</span></span>
+            <button class="iconbtn" data-act="pin-up" data-id="${t.id}" data-d="${t.d}" title="طلّع" aria-label="طلّع"${i === 0 ? ' disabled' : ''}>↑</button>
+            <button class="iconbtn" data-act="pin-down" data-id="${t.id}" data-d="${t.d}" title="نزّل" aria-label="نزّل"${i === pinned.length - 1 ? ' disabled' : ''}>↓</button>
+            <button class="iconbtn" data-act="pin-edit" data-id="${t.id}" data-d="${t.d}" title="عدّل" aria-label="عدّل">✎</button>
+            <button class="iconbtn" data-act="pin-off" data-id="${t.id}" data-d="${t.d}" title="شيل من المثبت" aria-label="شيل من المثبت">✕</button>
+          </div>`).join('') : `<div class="empty">مفيش حاجة مثبتة — اكتب أول واحدة فوق، أو دوس ☆ على أي تاسك.</div>`}</div>
       </div>
       <div class="card">
         <b style="font-size:14px">آخر تاسكات</b>
@@ -478,6 +489,14 @@ function viewHome() {
       </div>
     </div>
   </div>`;
+}
+function pinList() {
+  const all = Object.keys(S.tasks).flatMap(d => S.tasks[d].filter(t => t.pin).map(t => ({ ...t, d })));
+  const order = Array.isArray(S.pinOrder) ? S.pinOrder : [];
+  return all.sort((a, b) => {
+    const ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+    return (ia < 0 ? 9999 : ia) - (ib < 0 ? 9999 : ib);
+  });
 }
 function lastEdits() {
   const out = [];
@@ -794,10 +813,15 @@ document.addEventListener('click', e => {
   if (act === 'timer-reset') { set(() => { S.timer = { date: today(), ms: 0, running: false, startedAt: null }; }); return; }
   if (act === 'water-add') { set(() => { S.water[today()] = Math.max(0, (S.water[today()] || 0) + Number(el.dataset.n)); }); return; }
   if (act === 'toggle-task') { set(() => { const t = (S.tasks[k] || []).find(x => x.id === id); if (t) { t.done = !t.done; if (t.done) linkApply(t); else linkRelease(t); } }); return; }
-  if (act === 'pin-task') { set(() => { const t = (S.tasks[k] || []).find(x => x.id === id); if (t) t.pin = !t.pin; }); return; }
+  if (act === 'pin-task') { set(() => { const t = (S.tasks[k] || []).find(x => x.id === id); if (!t) return; t.pin = !t.pin; const order = (S.pinOrder || []).filter(x => x !== t.id); if (t.pin) order.push(t.id); S.pinOrder = order; }); return; }
+  if (act === 'pin-off') { set(() => { const t = (S.tasks[k] || []).find(x => x.id === id); if (t) t.pin = false; S.pinOrder = (S.pinOrder || []).filter(x => x !== id); }); toast('اتشالت من المثبت'); return; }
+  if (act === 'pin-up' || act === 'pin-down') { set(() => { const ids = pinList().map(x => x.id); const i = ids.indexOf(id); if (i < 0) return; const j = act === 'pin-up' ? i - 1 : i + 1; if (j < 0 || j >= ids.length) return; ids[i] = ids[j]; ids[j] = id; S.pinOrder = ids; }); return; }
+  if (act === 'pin-edit') { const t = (S.tasks[k] || []).find(x => x.id === id); if (!t) return;
+    openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-family:'Noto Kufi Arabic',sans-serif">عدّل المثبت</b><button class="iconbtn" data-act="close-sheet" aria-label="اقفل">✕</button></div><form data-act="save-pin" data-id="${t.id}" data-d="${k}" style="margin-top:12px"><input name="title" value="${esc(t.title)}" placeholder="اسم الحاجة" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:14px"><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" type="submit" style="flex:1">حفظ</button><button class="btn ghost" type="button" data-act="pin-off" data-id="${t.id}" data-d="${k}" style="flex:1">شيلها من المثبت</button></div></form>`);
+    return; }
   if (act === 'del-task') { set(() => { const t = (S.tasks[k] || []).find(x => x.id === id); if (t && t.applied) linkRelease(t); S.tasks[k] = (S.tasks[k] || []).filter(x => x.id !== id); }); return; }
   if (act === 'toggle-routine') { set(() => { const d = S.routine.done[today()] || (S.routine.done[today()] = {}); d[id] = !d[id]; }); return; }
-  if (act === 'edit-routine') { const it = S.routine.items.find(x => x.id === id); if (!it) return; openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-family:'Noto Kufi Arabic',sans-serif">عدّل البلوك</b><button class="iconbtn" data-act="close-sheet" aria-label="اقفل">✕</button></div><form data-act="save-routine" data-id="${it.id}" style="margin-top:12px"><input name="title" value="${esc(it.title)}" placeholder="اسم البلوك" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:14px"><input type="time" name="time" value="${hm24(it.time)}" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:14px"><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" type="submit" style="flex:1">حفظ</button><button class="btn ghost" type="button" data-act="del-routine" data-id="${it.id}" style="flex:1">امسح البلوك</button></div></form>`); return; }
+  if (act === 'edit-routine') { const it = S.routine.items.find(x => x.id === id); if (!it) return; openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-family:'Noto Kufi Arabic',sans-serif">عدّل البلوك</b><button class="iconbtn" data-act="close-sheet" aria-label="اقفل">✕</button></div><form data-act="save-routine" data-id="${it.id}" style="margin-top:12px"><input name="title" value="${esc(it.title)}" placeholder="اسم البلوك" style="width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:14px"><input type="time" name="time" value="${it.time == null ? '' : hm24(it.time)}" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:14px"><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" type="submit" style="flex:1">حفظ</button><button class="btn ghost" type="button" data-act="del-routine" data-id="${it.id}" style="flex:1">امسح البلوك</button></div></form>`); return; }
   if (act === 'del-routine') { closeSheet(); set(() => { S.routine.items = S.routine.items.filter(x => x.id !== id); Object.keys(S.routine.done).forEach(d => { if (S.routine.done[d]) delete S.routine.done[d][id]; }); }); toast('اتمسح البلوك'); return; }
   if (act === 'goal-pct') { set(() => { const g = S.goals.find(x => x.id === id); if (g) g.pct = Math.max(0, Math.min(100, g.pct + Number(el.dataset.n))); }); return; }
   if (act === 'link-task') { const d = el.dataset.d || today(); const t = (S.tasks[d] || []).find(x => x.id === id); if (!t) return;
@@ -843,8 +867,10 @@ document.addEventListener('submit', e => {
   const after = msg => { save(); render(); closeSheet(); if (msg) toast(msg); };
   if (act === 'add-task') { const v = val('taskInput') || (fm.querySelector('input') || {}).value; const gid = val('goal') || null; if (v && v.trim()) { (S.tasks[today()] = S.tasks[today()] || []).push({ id: uid(), title: v.trim(), done: false, pin: false, goalId: gid, applied: false }); after('اتضاف'); } return; }
   if (act === 'add-task-day') { const v = val('title'); const gid = val('goal') || null; if (v.trim()) { (S.tasks[fm.dataset.d] = S.tasks[fm.dataset.d] || []).push({ id: uid(), title: v.trim(), done: false, pin: false, goalId: gid, applied: false }); after('اتضاف'); } return; }
-  if (act === 'add-routine') { const t = val('title').trim(); if (t) { const mins = toMins(val('time')); S.routine.items.push({ id: uid(), title: t, time: mins == null ? 420 : mins }); after('اتضاف البلوك'); } return; }
-  if (act === 'save-routine') { const it = S.routine.items.find(x => x.id === id); if (it) { const t = val('title').trim(); if (t) it.title = t; const mins = toMins(val('time')); if (mins != null) it.time = mins; after('اتحفظ البلوك'); } return; }
+  if (act === 'add-routine') { const t = val('title').trim(); if (t) { const mins = toMins(val('time')); S.routine.items.push({ id: uid(), title: t, time: mins }); after('اتضاف البلوك'); } return; }
+  if (act === 'add-pin') { const v = val('title').trim(); if (v) { const t = { id: uid(), title: v, done: false, pin: true, goalId: null, applied: false }; (S.tasks[today()] = S.tasks[today()] || []).push(t); S.pinOrder = (S.pinOrder || []).concat([t.id]); after('اتضافت في المثبت'); } return; }
+  if (act === 'save-pin') { const t = (S.tasks[fm.dataset.d] || []).find(x => x.id === id); if (t) { const v = val('title').trim(); if (v) t.title = v; after('اتعدلت'); } return; }
+  if (act === 'save-routine') { const it = S.routine.items.find(x => x.id === id); if (it) { const t = val('title').trim(); if (t) it.title = t; const mins = toMins(val('time')); it.time = mins; after('اتحفظ البلوك'); } return; }
   if (act === 'save-note') { S.notes[fm.dataset.d] = val('n'); after('اتحفظت الملاحظة'); return; }
   if (act === 'save-vent') { S.vents[today()] = val('v'); after('اتحفظ'); return; }
   if (act === 'add-goal') { const inp = fm.querySelector('input'); if (inp && inp.value.trim()) { S.goals.push({ id: uid(), title: inp.value.trim(), level: fm.dataset.level, period: fm.dataset.period, pct: 0, step: 10 }); after('اتضاف هدف'); } return; }
@@ -861,8 +887,21 @@ document.addEventListener('submit', e => {
 });
 
 /* ================= boot ================= */
+/* تصفير مرة واحدة: البداية من ١١ ديسمبر ٢٠٢٦. عناصر الروتين بتفضل بأسمائها، والباقي بيتفضّى. */
+const START_FROM = '2026-12-11';
+function startOver() {
+  const b = backupOf();
+  const kept = (S.routine.items || []).map(i => ({ id: i.id, title: i.title, time: null }));
+  replaceState(blank());
+  S.routine.items = kept;
+  S.pinOrder = [];
+  S.backup = b;
+  S.resetAt = START_FROM;
+  save();
+}
 (function boot() {
   S = load() || seed(); if (!S.v) S = seed();
+  if (!S.resetAt) startOver();
   if (!S.timer || S.timer.date !== today()) { if (S.timer && S.timer.running) { S.timer.running = false; S.timer.startedAt = null; } }
   save();
   window.addEventListener('hashchange', render);
